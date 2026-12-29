@@ -19,6 +19,10 @@ Module de gestion du financement de téléphones avec verrouillage à distance.
    - **Verrouillage auto après N jours hors ligne** : anti-mode-avion. L'app se
      verrouille d'elle-même si le téléphone reste injoignable au-delà de ce seuil (0 =
      désactivé). Le déverrouillage se fait au retour en ligne si tout est en règle.
+   - **Alerte « reset suspecté »** : après N heures sans contact (48 par défaut, 0 =
+     désactivée, au moins deux intervalles de check-in), les administrateurs reçoivent une
+     notification Perfex et l'appareil apparaît sur le tableau de bord. C'est un soupçon :
+     un téléphone éteint ou sans réseau produit le même silence.
    - **QR de provisioning** : URL de téléchargement de l'APK (HTTPS), checksum de
      signature de l'APK, et nom du composant Device Admin. Requis pour générer les QR.
      L'**URL de l'API pour l'app** est déduite automatiquement de cette installation
@@ -27,6 +31,8 @@ Module de gestion du financement de téléphones avec verrouillage à distance.
    - **Comptes FRP** (anti-réinitialisation, Android 11+) : identifiants Google (Gaia ID)
      que vous contrôlez ; après tout effacement, le téléphone reste bloqué à la
      configuration et n'est déblocable qu'avec l'un de ces comptes. Vide = désactivé.
+     Seuls les Gaia ID numériques sont acceptés (pas les e-mails) et vider la liste demande
+     une confirmation. La fiche appareil affiche l'état réel remonté par l'app (≥ 1.1.0).
    - **Notification SMS de préavis (L'Africa Mobile)** : activez, renseignez l'endpoint
      « Send via JSON », l'identifiant de compte, le mot de passe / clé API, le nom
      d'expéditeur, le délai de préavis (jours avant verrouillage) et le message
@@ -79,7 +85,7 @@ Base : `{perfex_url}/dan_guard/api/`
 | Méthode | Endpoint  | Auth | Corps | Réponse |
 |---------|-----------|------|-------|---------|
 | POST | `enroll`  | jeton d'enrôlement dans le corps | `{ enrollment_token, imei, serial, android_id, model, fcm_token }` | `{ device_id, api_token, checkin_interval }` |
-| POST | `checkin` | `Authorization: Bearer <api_token>` | `{ status, fcm_token? }` | `{ status, should_lock, lock_message, commands[] }` |
+| POST | `checkin` | `Authorization: Bearer <api_token>` | `{ status, fcm_token?, frp_status? }` | `{ status, should_lock, lock_message, commands[] }` |
 | POST | `ack`     | `Authorization: Bearer <api_token>` | `{ command_id }` | `{ ok: true }` |
 
 **Sécurité** : le jeton d'API n'est jamais stocké en clair côté serveur (seul son

@@ -21,14 +21,21 @@ class CheckinWorker(context: Context, params: WorkerParameters) :
         val policy = PolicyManager(applicationContext)
 
         return try {
+            // Réapplique le FRP connu et remonte le résultat réel au serveur.
+            val frpStatus = policy.applyFactoryResetProtection(prefs.frpAccounts)
             val resp = api.checkin(
                 "Bearer $token",
-                CheckinRequest(status = "ok", fcmToken = prefs.fcmToken)
+                CheckinRequest(
+                    status = "ok",
+                    fcmToken = prefs.fcmToken,
+                    frpStatus = frpStatus.wire
+                )
             )
             resp.checkinInterval?.let { prefs.checkinIntervalHours = it }
             resp.maxOfflineDays?.let { prefs.maxOfflineDays = it }
             // Protection contre la réinitialisation (FRP) : liste pilotée depuis le serveur.
-            resp.frpAccounts?.let {
+            // Un changement est appliqué ici ; son résultat est remonté au prochain check-in.
+            resp.frpAccounts?.takeIf { it != prefs.frpAccounts }?.let {
                 prefs.frpAccounts = it
                 policy.applyFactoryResetProtection(it)
             }

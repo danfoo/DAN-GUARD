@@ -22,6 +22,38 @@
             </div>
         </div>
 
+        <?php if (!empty($suspects)) { ?>
+        <!-- Silence anormal : reset suspecté -->
+        <div class="row">
+            <div class="col-md-12">
+                <div class="panel_s">
+                    <div class="panel-body">
+                        <h5 class="bold text-danger"><i class="fa fa-exclamation-triangle"></i> <?php echo _l('dan_guard_reset_suspected'); ?> (<?php echo count($suspects); ?>)</h5>
+                        <p class="text-muted"><?php echo _l('dan_guard_reset_suspected_help'); ?></p>
+                        <table class="table table-striped">
+                            <thead><tr>
+                                <th><?php echo _l('dan_guard_device'); ?></th>
+                                <th><?php echo _l('dan_guard_client'); ?></th>
+                                <th><?php echo _l('dan_guard_last_checkin'); ?></th>
+                                <th><?php echo _l('dan_guard_next_due'); ?></th>
+                            </tr></thead>
+                            <tbody>
+                            <?php foreach ($suspects as $s) { ?>
+                                <tr>
+                                    <td><a href="<?php echo admin_url('dan_guard/device/' . $s['id']); ?>"><?php echo html_escape($s['device_name'] ?: ('#' . $s['id'])); ?></a></td>
+                                    <td><?php if (!empty($s['client_id'])) { ?><a href="<?php echo admin_url('clients/client/' . $s['client_id']); ?>"><?php echo html_escape(get_company_name($s['client_id'])); ?></a><?php } else { ?>-<?php } ?></td>
+                                    <td><?php echo $s['last_checkin'] ? _dt($s['last_checkin']) : '-'; ?></td>
+                                    <td class="<?php echo $s['next_due'] && $s['next_due'] < date('Y-m-d') ? 'text-danger bold' : ''; ?>"><?php echo $s['next_due'] ? _d($s['next_due']) : '-'; ?></td>
+                                </tr>
+                            <?php } ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <?php } ?>
+
         <!-- Tuiles de synthèse -->
         <div class="row">
             <?php

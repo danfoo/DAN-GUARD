@@ -27,6 +27,12 @@
                         <h4 class="no-margin"><?php echo html_escape($device->device_name ?: ('#' . $device->id)); ?></h4>
                         <p class="text-muted"><?php echo html_escape($device->model); ?></p>
                         <hr class="hr-panel-heading" />
+                        <?php if ($this->dan_guard_model->is_reset_suspected($device)) { ?>
+                            <div class="alert alert-danger">
+                                <strong><?php echo _l('dan_guard_reset_suspected'); ?></strong><br>
+                                <?php echo _l('dan_guard_reset_suspected_help'); ?>
+                            </div>
+                        <?php } ?>
                         <table class="table table-borderless">
                             <tr><td><strong><?php echo _l('dan_guard_status'); ?></strong></td>
                                 <td><?php echo _l('dan_guard_status_' . $device->status); ?></td></tr>
@@ -34,6 +40,17 @@
                             <tr><td><strong><?php echo _l('dan_guard_serial'); ?></strong></td><td><?php echo html_escape($device->serial); ?></td></tr>
                             <tr><td><strong><?php echo _l('dan_guard_last_checkin'); ?></strong></td>
                                 <td><?php echo $device->last_checkin ? _dt($device->last_checkin) : '-'; ?></td></tr>
+                            <?php
+                            $frp_labels = ['applied' => 'label-success', 'failed' => 'label-danger', 'unsupported' => 'label-warning', 'not_configured' => 'label-warning'];
+                            $frp        = isset($frp_labels[$device->frp_status]) ? $device->frp_status : 'unknown';
+                            ?>
+                            <tr><td><strong><?php echo _l('dan_guard_frp_status'); ?></strong></td>
+                                <td>
+                                    <?php if (in_array($device->status, ['active', 'locked'], true)) { ?>
+                                        <span class="label <?php echo $frp_labels[$frp] ?? 'label-default'; ?>"><?php echo _l('dan_guard_frp_status_' . $frp); ?></span>
+                                        <br><small class="text-muted"><?php echo _l('dan_guard_frp_status_' . $frp . '_help'); ?></small>
+                                    <?php } else { ?>-<?php } ?>
+                                </td></tr>
                         </table>
 
                         <?php if ($device->status === 'pending' && $device->enrollment_token) { ?>

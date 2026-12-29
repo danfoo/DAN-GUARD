@@ -5,7 +5,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 /*
 Module Name: DAN-GUARD
 Description: Financement de téléphones avec verrouillage à distance (lock-to-own). Gère les appareils vendus à crédit, les échéances de paiement et pilote l'application Android Device Owner.
-Version: 1.0.0
+Version: 1.1.0
 Requires at least: 2.3.*
 Author: DAN-GUARD
 */
@@ -43,11 +43,13 @@ register_language_files(DAN_GUARD_MODULE_NAME, [DAN_GUARD_MODULE_NAME]);
 /**
  * Mise à niveau du schéma pour les installations existantes (install.php ne
  * s'exécute qu'à l'activation). Idempotent ; ne s'exécute qu'une fois par version.
+ * Aussi appelée par l'API et le cron : un check-in peut arriver avant que quelqu'un
+ * n'ouvre l'admin après une mise à jour du module.
  */
 hooks()->add_action('admin_init', 'dan_guard_maybe_upgrade_db');
 function dan_guard_maybe_upgrade_db()
 {
-    if ((int) get_option('dan_guard_db_version') >= 2) {
+    if ((int) get_option('dan_guard_db_version') >= 3) {
         return;
     }
     $CI    = &get_instance();
@@ -60,7 +62,18 @@ function dan_guard_maybe_upgrade_db()
     add_option('dan_guard_model_custom_field', '0');
     add_option('dan_guard_app_base_url', '');
 
-    update_option('dan_guard_db_version', '2');
+    // v3 : état FRP remonté par l'app + alerte « reset suspecté ».
+    if ($CI->db->table_exists($table)) {
+        if (!$CI->db->field_exists('frp_status', $table)) {
+            $CI->db->query('ALTER TABLE `' . $table . '` ADD `frp_status` VARCHAR(20) NULL AFTER `last_checkin`');
+        }
+        if (!$CI->db->field_exists('silence_alerted_at', $table)) {
+            $CI->db->query('ALTER TABLE `' . $table . '` ADD `silence_alerted_at` DATETIME NULL AFTER `frp_status`');
+        }
+    }
+    add_option('dan_guard_silence_alert_hours', '48');
+
+    update_option('dan_guard_db_version', '3');
 }
 
 /**
@@ -106,11 +119,14 @@ function dan_guard_permissions()
 hooks()->add_action('after_cron_run', 'dan_guard_cron_evaluate');
 function dan_guard_cron_evaluate()
 {
+    dan_guard_maybe_upgrade_db();
     $CI = &get_instance();
     $CI->load->model('dan_guard/dan_guard_model');
     // Préavis SMS AVANT d'évaluer/verrouiller, pour prévenir dans la fenêtre de grâce.
     $CI->dan_guard_model->notify_upcoming_locks();
     $CI->dan_guard_model->evaluate_overdue_devices();
+    // Après l'évaluation : les appareils tout juste libérés ne déclenchent pas d'alerte.
+    $CI->dan_guard_model->alert_silent_devices();
 }
 
 /**

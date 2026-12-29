@@ -7,7 +7,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
  *
  * Base : {perfex_url}/dan_guard/api/<action>
  *   POST /enroll   { enrollment_token, imei, serial, android_id, model, fcm_token }
- *   POST /checkin  (en-tête Authorization: Bearer <api_token>) { status, battery? }
+ *   POST /checkin  (en-tête Authorization: Bearer <api_token>) { status, fcm_token?, frp_status? }
  *   POST /ack      (en-tête Authorization: Bearer <api_token>) { command_id }
  */
 class Api extends App_Controller
@@ -15,6 +15,7 @@ class Api extends App_Controller
     public function __construct()
     {
         parent::__construct();
+        dan_guard_maybe_upgrade_db();
         $this->load->model('dan_guard/dan_guard_model');
     }
 
@@ -105,6 +106,8 @@ class Api extends App_Controller
             $update['fcm_token'] = $body['fcm_token'];
         }
         $this->dan_guard_model->update_device($device->id, $update);
+        $this->dan_guard_model->record_frp_status($device, $body['frp_status'] ?? null);
+        $this->dan_guard_model->clear_silence_alert($device);
 
         // L'appareil vient de prouver qu'il est en ligne : réévaluation immédiate.
         // Déblocage instantané si le retard est régularisé / plus hors ligne. Pas de
@@ -135,8 +138,11 @@ class Api extends App_Controller
             'lock_message'     => $should_lock ? get_option('dan_guard_lock_message') : null,
             'checkin_interval' => (int) get_option('dan_guard_checkin_interval_hours'),
             'max_offline_days' => (int) get_option('dan_guard_max_offline_days'),
-            'frp_accounts'     => array_values(array_filter(array_map('trim',
-                explode(',', (string) get_option('dan_guard_frp_accounts'))))),
+            // Appareil libéré : liste vide, l'app retire le FRP avant de traiter l'ordre
+            // 'release' (vaut aussi pour les versions de l'app déjà installées).
+            'frp_accounts'     => $device->status === 'released'
+                ? []
+                : $this->dan_guard_model->split_frp_accounts(get_option('dan_guard_frp_accounts')),
             'commands'         => $commands,
         ]);
     }

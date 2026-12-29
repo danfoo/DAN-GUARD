@@ -117,3 +117,27 @@ $lang['dan_guard_sms_test_send']      = 'Envoyer un SMS de test';
 $lang['dan_guard_sms_test_ok']        = 'SMS de test envoyé (vérifiez la réception).';
 $lang['dan_guard_sms_test_failed']    = 'Échec de l\'envoi du SMS de test — consultez le journal d\'activité / les logs.';
 $lang['dan_guard_sms_test_no_number'] = 'Indiquez un numéro de destination.';
+
+// Protection FRP : état et contrôles ; alerte « reset suspecté »
+$lang['dan_guard_silence_alert_hours'] = 'Alerte « reset suspecté » après N heures de silence';
+$lang['dan_guard_silence_alert_hours_help'] = 'Prévient les administrateurs quand un téléphone enrôlé ne donne plus signe de vie. 0 = désactivée. Le seuil appliqué est d\'au moins deux intervalles de check-in.';
+$lang['dan_guard_reset_suspected'] = 'Reset suspecté';
+$lang['dan_guard_reset_suspected_help'] = 'Silence anormal : le téléphone ne contacte plus le serveur. C\'est un soupçon, pas une preuve : il peut aussi être éteint, en panne ou sans réseau. Contactez le client.';
+$lang['dan_guard_notif_reset_suspected'] = 'Reset suspecté : %s ne donne plus signe de vie';
+$lang['dan_guard_notif_resets_suspected'] = 'Reset suspecté : %s appareils ne donnent plus signe de vie';
+$lang['dan_guard_next_due'] = 'Prochaine échéance impayée';
+$lang['dan_guard_frp_status'] = 'Protection anti-reset (FRP)';
+$lang['dan_guard_frp_status_applied'] = 'Appliquée';
+$lang['dan_guard_frp_status_applied_help'] = 'Android a accepté la politique au dernier contact. Seul un hard reset d\'essai sur ce modèle prouve le blocage.';
+$lang['dan_guard_frp_status_failed'] = 'En échec';
+$lang['dan_guard_frp_status_failed_help'] = 'L\'app n\'a pas pu appliquer la politique : téléphone non protégé contre un hard reset.';
+$lang['dan_guard_frp_status_unsupported'] = 'Non supportée';
+$lang['dan_guard_frp_status_unsupported_help'] = 'Android 10 ou antérieur, ou appareil sans services Google compatibles : téléphone non protégé contre un hard reset.';
+$lang['dan_guard_frp_status_not_configured'] = 'Non configurée';
+$lang['dan_guard_frp_status_not_configured_help'] = 'Aucun compte FRP connu de l\'app au dernier contact. Un réglage tout juste modifié apparaît au check-in suivant.';
+$lang['dan_guard_frp_status_unknown'] = 'Inconnue';
+$lang['dan_guard_frp_status_unknown_help'] = 'L\'app n\'a pas encore remonté cet état (version antérieure à 1.1.0, ou aucun contact).';
+$lang['dan_guard_frp_invalid'] = 'Comptes FRP non modifiés : chaque entrée doit être un Gaia ID (chiffres uniquement), pas une adresse e-mail. Les autres réglages sont enregistrés.';
+$lang['dan_guard_frp_confirm_required'] = 'Comptes FRP non modifiés : pour vider la liste, cochez la case de confirmation. Les autres réglages sont enregistrés.';
+$lang['dan_guard_frp_confirm_disable'] = 'Je confirme : si la liste est vide, désactiver la protection FRP sur tout le parc';
+$lang['dan_guard_frp_stored_invalid'] = 'Des comptes FRP enregistrés ne sont pas des Gaia ID valides. Corrigez-les : un téléphone réinitialisé pourrait rester bloqué sans qu\'aucun compte ne puisse le débloquer.';
