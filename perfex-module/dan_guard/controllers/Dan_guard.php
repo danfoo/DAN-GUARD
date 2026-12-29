@@ -69,6 +69,7 @@ class Dan_guard extends AdminController
         }
 
         $data['stats']    = $this->dan_guard_model->dashboard_stats();
+        $data['suspects'] = $this->dan_guard_model->suspected_devices_list();
         $data['overdue']  = $this->dan_guard_model->overdue_devices_list();
         $data['upcoming'] = $this->dan_guard_model->upcoming_installments(7);
         $data['title']    = _l('dan_guard_dashboard');
@@ -374,13 +375,17 @@ class Dan_guard extends AdminController
             update_option('dan_guard_default_grace_days', (int) $this->input->post('dan_guard_default_grace_days'));
             update_option('dan_guard_checkin_interval_hours', (int) $this->input->post('dan_guard_checkin_interval_hours'));
             update_option('dan_guard_max_offline_days', (int) $this->input->post('dan_guard_max_offline_days'));
+            update_option('dan_guard_silence_alert_hours', max(0, (int) $this->input->post('dan_guard_silence_alert_hours')));
             update_option('dan_guard_lock_message', $this->post_field('dan_guard_lock_message', true));
             update_option('dan_guard_component_name', $this->post_field('dan_guard_component_name', true));
             update_option('dan_guard_model_custom_field', (int) $this->input->post('dan_guard_model_custom_field'));
             update_option('dan_guard_app_base_url', $this->post_field('dan_guard_app_base_url', true));
             update_option('dan_guard_apk_url', $this->post_field('dan_guard_apk_url', true));
             update_option('dan_guard_apk_checksum', $this->input->post('dan_guard_apk_checksum', true));
-            update_option('dan_guard_frp_accounts', $this->input->post('dan_guard_frp_accounts', true));
+            $frp_result = $this->dan_guard_model->save_frp_accounts(
+                $this->input->post('dan_guard_frp_accounts', true),
+                (bool) $this->input->post('dan_guard_frp_confirm_disable')
+            );
             update_option('dan_guard_sms_enabled', $this->input->post('dan_guard_sms_enabled') ? 1 : 0);
             update_option('dan_guard_sms_endpoint', $this->post_field('dan_guard_sms_endpoint', false));
             update_option('dan_guard_sms_account_id', $this->input->post('dan_guard_sms_account_id', false));
@@ -389,7 +394,12 @@ class Dan_guard extends AdminController
             update_option('dan_guard_sms_ret_url', $this->post_field('dan_guard_sms_ret_url', false));
             update_option('dan_guard_sms_notice_days', (int) $this->input->post('dan_guard_sms_notice_days'));
             update_option('dan_guard_sms_message', $this->post_field('dan_guard_sms_message', false));
-            set_alert('success', _l('settings_updated'));
+            if ($frp_result === 'ok') {
+                set_alert('success', _l('settings_updated'));
+            } else {
+                // Les autres réglages sont enregistrés ; la liste FRP reste inchangée.
+                set_alert('danger', _l('dan_guard_frp_' . $frp_result));
+            }
             redirect(admin_url('dan_guard/settings'));
         }
 

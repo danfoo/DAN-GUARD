@@ -28,7 +28,8 @@ data class EnrollResponse(
 
 data class CheckinRequest(
     val status: String,
-    @SerializedName("fcm_token") val fcmToken: String? = null
+    @SerializedName("fcm_token") val fcmToken: String? = null,
+    @SerializedName("frp_status") val frpStatus: String? = null
 )
 
 data class Command(

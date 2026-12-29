@@ -22,6 +22,8 @@ if (!$CI->db->table_exists(db_prefix() . 'dan_guard_devices')) {
         `sale_price` DECIMAL(15,2) NOT NULL DEFAULT 0.00,
         `grace_days` INT(11) NULL,
         `last_checkin` DATETIME NULL,
+        `frp_status` VARCHAR(20) NULL,
+        `silence_alerted_at` DATETIME NULL,
         `enrolled_at` DATETIME NULL,
         `created_at` DATETIME NULL,
         `updated_at` DATETIME NULL,
@@ -89,6 +91,8 @@ add_option('dan_guard_fcm_token_cache', '');
 add_option('dan_guard_default_grace_days', '3');
 add_option('dan_guard_checkin_interval_hours', '6');
 add_option('dan_guard_max_offline_days', '7');
+// Alerte « reset suspecté » : heures de silence avant alerte (0 = désactivée).
+add_option('dan_guard_silence_alert_hours', '48');
 add_option('dan_guard_lock_message', 'Votre téléphone est verrouillé. Une échéance de paiement est en retard. Merci de régulariser votre situation pour le débloquer.');
 
 // Provisioning Device Owner (QR code).
@@ -107,7 +111,7 @@ add_option('dan_guard_model_custom_field', '0');
 add_option('dan_guard_frp_accounts', '');
 
 // Version du schéma (voir dan_guard_maybe_upgrade_db() dans dan_guard.php).
-add_option('dan_guard_db_version', '2');
+add_option('dan_guard_db_version', '3');
 
 // Notification SMS de préavis (L'Africa Mobile — API « Send via JSON »).
 add_option('dan_guard_sms_enabled', '0');

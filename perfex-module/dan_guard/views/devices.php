@@ -70,6 +70,9 @@
                                             && strtotime($d['last_checkin']) < strtotime('-' . $max_off . ' days')) { ?>
                                             <span class="label label-warning"><?php echo _l('dan_guard_offline'); ?></span>
                                         <?php } ?>
+                                        <?php if ($this->dan_guard_model->is_reset_suspected($d)) { ?>
+                                            <span class="label label-danger"><?php echo _l('dan_guard_reset_suspected'); ?></span>
+                                        <?php } ?>
                                     </td>
                                 </tr>
                             <?php } ?>

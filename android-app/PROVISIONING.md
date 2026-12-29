@@ -83,6 +83,11 @@ contrôlez**. C'est le vrai rempart contre le contournement par réinitialisatio
 - Fonctionne sur les appareils **certifiés Google / GMS** (la quasi-totalité des
   téléphones grand public). Sans support constructeur, la politique est ignorée.
 - Laisser le réglage **vide** désactive le FRP (on n'active jamais un FRP « vide »).
+- L'app remonte l'état constaté à chaque check-in (fiche appareil : appliquée, non
+  supportée, en échec, non configurée). « Appliquée » signifie qu'Android a accepté la
+  politique ; seul un hard reset d'essai prouve le blocage sur un modèle donné.
+- À la **libération** (solde payé), le FRP est retiré avant le rôle Device Owner, pour que
+  l'acheteur ne se voie pas demander votre compte.
 
 ### Obtenir l'identifiant de compte (Gaia ID)
 

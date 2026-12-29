@@ -55,14 +55,15 @@ class PolicyManager(private val context: Context) {
      * on n'active jamais un FRP « vide » qui risquerait de bloquer l'appareil.
      *
      * @param accounts Identifiants de compte Google (Gaia ID) autorisés à débloquer.
+     * @return l'état réellement constaté, remonté au serveur à chaque check-in.
      */
-    fun applyFactoryResetProtection(accounts: List<String>) {
-        if (!isDeviceOwner) return
+    fun applyFactoryResetProtection(accounts: List<String>): FrpStatus {
+        if (!isDeviceOwner) return FrpStatus.FAILED
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             Log.i(TAG, "FRP nécessite Android 11+ : ignoré")
-            return
+            return FrpStatus.UNSUPPORTED
         }
-        runCatching {
+        return try {
             val policy = if (accounts.isEmpty()) {
                 null // désactive la politique FRP gérée
             } else {
@@ -72,8 +73,23 @@ class PolicyManager(private val context: Context) {
                     .build()
             }
             dpm.setFactoryResetProtectionPolicy(admin, policy)
-            Log.i(TAG, "FRP appliqué (${accounts.size} compte(s))")
-        }.onFailure { Log.e(TAG, "FRP non supporté / échec", it) }
+
+            // Relit la politique : l'absence d'exception ne suffit pas à la confirmer.
+            val active = dpm.getFactoryResetProtectionPolicy(admin)
+            when {
+                accounts.isEmpty() && active == null -> FrpStatus.NOT_CONFIGURED
+                active != null && active.isFactoryResetProtectionEnabled &&
+                    active.factoryResetProtectionAccounts.toSet() == accounts.toSet() ->
+                    FrpStatus.APPLIED
+                else -> FrpStatus.FAILED
+            }.also { Log.i(TAG, "FRP : $it (${accounts.size} compte(s))") }
+        } catch (e: UnsupportedOperationException) {
+            Log.w(TAG, "FRP non supporté par l'appareil", e)
+            FrpStatus.UNSUPPORTED
+        } catch (e: Exception) {
+            Log.e(TAG, "Échec de l'application du FRP", e)
+            FrpStatus.FAILED
+        }
     }
 
     /**
@@ -107,6 +123,13 @@ class PolicyManager(private val context: Context) {
             return true // déjà non-Device Owner : rien à faire
         }
         return runCatching {
+            // Retire le FRP AVANT de perdre le rôle Device Owner : ensuite l'app n'en a plus
+            // le droit, et l'acheteur pourrait se voir demander le compte du vendeur.
+            // UNSUPPORTED : aucune politique n'a pu être posée, rien à retirer.
+            if (applyFactoryResetProtection(emptyList()) == FrpStatus.FAILED) {
+                Log.e(TAG, "Retrait du FRP non confirmé : libération reportée")
+                return false
+            }
             dpm.setUninstallBlocked(admin, context.packageName, false)
             dpm.clearDeviceOwnerApp(context.packageName)
             !isDeviceOwner // confirme que le retrait a bien eu lieu
@@ -119,4 +142,12 @@ class PolicyManager(private val context: Context) {
     companion object {
         private const val TAG = "DanGuardPolicy"
     }
+}
+
+/** État de la protection FRP ; [wire] est la valeur attendue par l'API du module. */
+enum class FrpStatus(val wire: String) {
+    APPLIED("applied"),
+    NOT_CONFIGURED("not_configured"),
+    UNSUPPORTED("unsupported"),
+    FAILED("failed")
 }

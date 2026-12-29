@@ -15,6 +15,8 @@
                             <?php echo render_input('dan_guard_checkin_interval_hours', 'dan_guard_checkin_interval_hours', get_option('dan_guard_checkin_interval_hours'), 'number'); ?>
                             <?php echo render_input('dan_guard_max_offline_days', 'dan_guard_max_offline_days', get_option('dan_guard_max_offline_days'), 'number'); ?>
                             <p class="text-muted"><small><?php echo _l('dan_guard_max_offline_days_help'); ?></small></p>
+                            <?php echo render_input('dan_guard_silence_alert_hours', 'dan_guard_silence_alert_hours', get_option('dan_guard_silence_alert_hours'), 'number', ['min' => 0]); ?>
+                            <p class="text-muted"><small><?php echo _l('dan_guard_silence_alert_hours_help'); ?></small></p>
                             <?php echo render_textarea('dan_guard_lock_message', 'dan_guard_lock_message', get_option('dan_guard_lock_message')); ?>
                             <hr />
                             <h5><?php echo _l('dan_guard_articles'); ?></h5>
@@ -41,6 +43,19 @@
                             <p class="text-muted"><small><?php echo _l('dan_guard_apk_checksum_help'); ?></small></p>
                             <?php echo render_input('dan_guard_frp_accounts', 'dan_guard_frp_accounts', get_option('dan_guard_frp_accounts')); ?>
                             <p class="text-muted"><small><?php echo _l('dan_guard_frp_accounts_help'); ?></small></p>
+                            <?php $frp_invalid = $this->dan_guard_model->invalid_frp_accounts(get_option('dan_guard_frp_accounts')); ?>
+                            <?php if ($frp_invalid) { ?>
+                                <div class="alert alert-danger">
+                                    <?php echo _l('dan_guard_frp_stored_invalid'); ?>
+                                    <code><?php echo html_escape(implode(', ', $frp_invalid)); ?></code>
+                                </div>
+                            <?php } ?>
+                            <?php if (get_option('dan_guard_frp_accounts') != '') { ?>
+                                <div class="checkbox">
+                                    <input type="checkbox" name="dan_guard_frp_confirm_disable" id="dan_guard_frp_confirm_disable" value="1">
+                                    <label for="dan_guard_frp_confirm_disable"><?php echo _l('dan_guard_frp_confirm_disable'); ?></label>
+                                </div>
+                            <?php } ?>
                             <hr />
                             <h5><?php echo _l('dan_guard_sms_notice'); ?></h5>
                             <?php echo render_yes_no_option('dan_guard_sms_enabled', 'dan_guard_sms_enabled'); ?>

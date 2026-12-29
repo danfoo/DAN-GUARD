@@ -227,6 +227,8 @@ class Dan_guard_model extends App_Model
             'api_token_hash' => hash('sha256', $api_token),
             'status'        => 'active',
             'enrolled_at'   => date('Y-m-d H:i:s'),
+            'frp_status'    => null,
+            'silence_alerted_at' => null,
             // Le jeton d'enrôlement est à usage unique.
             'enrollment_token' => null,
         ]);
@@ -888,6 +890,185 @@ class Dan_guard_model extends App_Model
         foreach ($devices as $device) {
             $this->evaluate_device_state($device->id);
         }
+    }
+
+    /* ---------------------------------------------------------------------
+     * Protection contre la réinitialisation (FRP)
+     * ------------------------------------------------------------------- */
+
+    /**
+     * Découpe la liste saisie (virgules, points-virgules, espaces, retours à la ligne).
+     */
+    public function split_frp_accounts($raw)
+    {
+        $parts = preg_split('/[\s,;]+/', (string) $raw, -1, PREG_SPLIT_NO_EMPTY);
+
+        return array_values(array_unique($parts));
+    }
+
+    /**
+     * Entrées qui ne sont pas un Gaia ID (identifiant numérique, ~21 chiffres).
+     * Une adresse e-mail, erreur la plus courante, est donc signalée.
+     */
+    public function invalid_frp_accounts($raw)
+    {
+        return array_values(array_filter($this->split_frp_accounts($raw), function ($id) {
+            return !preg_match('/^\d{10,30}$/D', $id);
+        }));
+    }
+
+    /**
+     * Enregistre la liste FRP. En cas de refus, la valeur précédente est conservée.
+     *
+     * @param bool $confirm_disable Confirmation explicite pour vider une liste existante
+     *                              (ce qui désactive le FRP sur tout le parc).
+     * @return string 'ok' | 'invalid' | 'confirm_required'
+     */
+    public function save_frp_accounts($raw, $confirm_disable)
+    {
+        $accounts = $this->split_frp_accounts($raw);
+        if ($this->invalid_frp_accounts($raw)) {
+            return 'invalid';
+        }
+        $current = $this->split_frp_accounts(get_option('dan_guard_frp_accounts'));
+        if (!$accounts && $current && !$confirm_disable) {
+            return 'confirm_required';
+        }
+        update_option('dan_guard_frp_accounts', implode(',', $accounts));
+
+        return 'ok';
+    }
+
+    /**
+     * Enregistre l'état FRP remonté par l'app ; ne journalise que les changements.
+     * Les anciennes versions de l'app n'envoient rien : l'état reste « inconnu ».
+     */
+    public function record_frp_status($device, $status)
+    {
+        if (!in_array($status, ['applied', 'unsupported', 'failed', 'not_configured'], true)
+            || $status === $device->frp_status) {
+            return;
+        }
+        $this->update_device($device->id, ['frp_status' => $status]);
+        $this->log($device->id, 'frp_status_changed', ['from' => $device->frp_status, 'to' => $status]);
+    }
+
+    /* ---------------------------------------------------------------------
+     * Alerte « reset suspecté » (silence anormal)
+     * ------------------------------------------------------------------- */
+
+    /**
+     * Date limite de dernier contact, ou null si l'alerte est désactivée. Le seuil n'est
+     * jamais inférieur à deux intervalles de check-in, sinon tout le parc serait signalé.
+     */
+    private function silence_limit()
+    {
+        $hours = (int) get_option('dan_guard_silence_alert_hours');
+        if ($hours <= 0) {
+            return null;
+        }
+        $hours = max($hours, 2 * (int) get_option('dan_guard_checkin_interval_hours'));
+
+        return date('Y-m-d H:i:s', time() - $hours * 3600);
+    }
+
+    /**
+     * Vrai si l'appareil enrôlé est silencieux depuis trop longtemps. C'est un soupçon :
+     * une panne, une batterie vide ou l'absence de réseau produisent le même silence.
+     *
+     * @param object|array $device
+     */
+    public function is_reset_suspected($device)
+    {
+        $device = (object) $device;
+        $limit  = $this->silence_limit();
+        $last   = $device->last_checkin ?: $device->enrolled_at;
+
+        return $limit !== null
+            && in_array($device->status, ['active', 'locked'], true)
+            && !empty($last)
+            && $last < $limit;
+    }
+
+    /**
+     * Appareils suspects, avec leur prochaine échéance impayée (la plus proche d'abord).
+     */
+    public function suspected_devices_list()
+    {
+        $limit = $this->silence_limit();
+        if ($limit === null) {
+            return [];
+        }
+        $d = db_prefix() . 'dan_guard_devices';
+        $i = db_prefix() . 'dan_guard_installments';
+
+        return $this->db->query(
+            "SELECT d.*, (SELECT MIN(i.due_date) FROM $i i WHERE i.device_id = d.id AND i.paid = 0) AS next_due
+             FROM $d d
+             WHERE d.status IN ('active','locked')
+               AND COALESCE(d.last_checkin, d.enrolled_at) < ?
+             ORDER BY next_due ASC, d.last_checkin ASC",
+            [$limit]
+        )->result_array();
+    }
+
+    /**
+     * Cron : signale une seule fois chaque épisode de silence. Une notification groupée
+     * par passage évite d'inonder les administrateurs (ex. après une panne du serveur).
+     */
+    public function alert_silent_devices()
+    {
+        $new = array_values(array_filter($this->suspected_devices_list(), function ($d) {
+            return empty($d['silence_alerted_at']);
+        }));
+        if (!$new) {
+            return;
+        }
+
+        $single = count($new) === 1;
+        $admins = $this->db->select('staffid')
+            ->where('admin', 1)
+            ->where('active', 1)
+            ->get(db_prefix() . 'staff')->result_array();
+
+        $notified = [];
+        foreach ($admins as $admin) {
+            $added = add_notification([
+                'description'     => $single ? 'dan_guard_notif_reset_suspected' : 'dan_guard_notif_resets_suspected',
+                'touserid'        => $admin['staffid'],
+                'fromcompany'     => 1,
+                'link'            => $single ? 'dan_guard/device/' . $new[0]['id'] : 'dan_guard',
+                'additional_data' => serialize([
+                    $single ? ($new[0]['device_name'] ?: '#' . $new[0]['id']) : count($new),
+                ]),
+            ]);
+            if ($added) {
+                $notified[] = $admin['staffid'];
+            }
+        }
+        if (!$notified) {
+            return; // personne n'a été prévenu : nouvel essai au prochain passage du cron
+        }
+
+        foreach ($new as $d) {
+            $this->update_device($d['id'], ['silence_alerted_at' => date('Y-m-d H:i:s')]);
+            $this->log($d['id'], 'reset_suspected', ['last_checkin' => $d['last_checkin']]);
+        }
+
+        pusher_trigger_notification($notified);
+    }
+
+    /**
+     * L'appareil redonne signe de vie : clôt l'alerte pour qu'un prochain silence
+     * puisse être signalé à nouveau.
+     */
+    public function clear_silence_alert($device)
+    {
+        if (empty($device->silence_alerted_at)) {
+            return;
+        }
+        $this->update_device($device->id, ['silence_alerted_at' => null]);
+        $this->log($device->id, 'contact_resumed', ['silent_since' => $device->last_checkin]);
     }
 
     /* ---------------------------------------------------------------------
