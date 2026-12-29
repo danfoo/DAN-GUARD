@@ -1025,11 +1025,6 @@ class Dan_guard_model extends App_Model
             return;
         }
 
-        foreach ($new as $d) {
-            $this->update_device($d['id'], ['silence_alerted_at' => date('Y-m-d H:i:s')]);
-            $this->log($d['id'], 'reset_suspected', ['last_checkin' => $d['last_checkin']]);
-        }
-
         $single = count($new) === 1;
         $admins = $this->db->select('staffid')
             ->where('admin', 1)
@@ -1051,9 +1046,16 @@ class Dan_guard_model extends App_Model
                 $notified[] = $admin['staffid'];
             }
         }
-        if ($notified) {
-            pusher_trigger_notification($notified);
+        if (!$notified) {
+            return; // personne n'a été prévenu : nouvel essai au prochain passage du cron
         }
+
+        foreach ($new as $d) {
+            $this->update_device($d['id'], ['silence_alerted_at' => date('Y-m-d H:i:s')]);
+            $this->log($d['id'], 'reset_suspected', ['last_checkin' => $d['last_checkin']]);
+        }
+
+        pusher_trigger_notification($notified);
     }
 
     /**
